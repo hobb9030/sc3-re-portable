@@ -1,0 +1,82 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows x86 (MSVC, Win32 backend)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build/win32 -A Win32 -DSC3_32BIT=ON -DSC3_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build/win32 --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build/win32 -C Release --output-on-failure
+
+      - name: Upload the executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: sc3_portable-win32
+          path: build/win32/bin/Release/sc3_portable.exe
+          if-no-files-found: error
+
+  release:
+    name: Release (merge to main)
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Release name and tag from the merge timestamp (MSK)
+        id: stamp
+        env:
+          COMMIT_TS: ${{ github.event.head_commit.timestamp }}
+        run: |
+          date_msk() { TZ=Europe/Moscow date -d "$COMMIT_TS" +"$1"; }
+          tag="v$(date_msk '%Y-%m-%d-%H%M')"
+          title="SC3-portable $(date_msk '%Y-%m-%d %H:%M') (MSK)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+
+      - name: Download the executable
+        uses: actions/download-artifact@v4
+        with:
+          name: sc3_portable-win32
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.stamp.outputs.tag }}
+          TITLE: ${{ steps.stamp.outputs.title }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG already exists, skipping"
+            exit 0
+          fi
+          sha256=$(sha256sum dist/sc3_portable.exe | cut -d' ' -f1)
+          notes=$(printf 'Automated Windows x86 build (Win32 backend, MSVC).\n\ncommit: %s\nsha256: %s\n\nNo game data is included: point the port at your own copy of Star Control 3 (--game-dir).' "$GITHUB_SHA" "$sha256")
+          gh release create "$TAG" dist/sc3_portable.exe \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TITLE" \
+            --notes "$notes"
