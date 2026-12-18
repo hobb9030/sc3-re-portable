@@ -1,0 +1,49 @@
+# build output and scratch
+build/
+out/
+scratch/
+*.log
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.lib
+*.exp
+*.map
+*.dll
+
+# dumped frames and traces (regenerated with --dump / --trace / SC3_MELEE_TRACE)
+*.ppm
+*.pgm
+*.trace
+*.sav
+
+# tools
+__pycache__/
+*.pyc
+.vs/
+*.user
+CMakeUserPresets.json
+third_party/
+# ... except the vendored sources the build needs (Nuked-OPL3, LICENSE-NOTICE.md §5)
+!/src/third_party/
+.third_party/
+
+# the port's own configuration (absolute paths of one machine), created next
+# to the executable on the first start (LAUNCHER.md)
+sc3_port.cfg
+sc3_port.cfg.tmp
+
+# never commit the game's data or anything decoded from it (see LICENSE-NOTICE.md)
+*.PIC
+*.PAL
+*.Q
+*.VOC
+*.XMI
+*.FNT
+SC3.EXE
+SC3STR.DAT
+RESTART.DAT
+STAR[0-9][0-9][0-9].*
+LEGEND.INI
+seq_*_driver.wav

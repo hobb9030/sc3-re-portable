@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.py text diff=python
+*.md text
+*.c text
+*.h text
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.gif binary

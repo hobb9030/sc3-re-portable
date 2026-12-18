@@ -1,0 +1,130 @@
+# The hand half of `portable_docs/PORTING-LEDGER.md` (regenerate with
+# `py tools/ledger.py --md portable_docs/PORTING-LEDGER.md`).
+#
+# One row per file of ../src you have actually walked, TAB separated:
+#
+#   file<TAB>state<TAB>date<TAB>note
+#
+# state is one of
+#   reviewed    - every body of the file is accounted for: the renames were
+#                 checked by eye and whatever is not ported is the host layer;
+#                 `py tools/ledger.py --check` FAILS while such a file still has
+#                 bodies in backlog A + D, which is what keeps this honest;
+#   in-progress - being ported now (say in the note what is in flight);
+#   blocked     - cannot be ported without a decision (say which, in the note);
+#   skip        - out of scope by design (netplay, the isometric view, the host
+#                 layer) - the note must say what replaces it.
+#
+# A file with nothing left and no row here is *measured* complete; a row is for a
+# judgement the numbers cannot make.  Keep the note short and concrete: the next
+# session reads it instead of re-reading the file.
+#
+# --- W1, the start-up chain (the DOS main, 0x12D40) ----------------------------
+system.c	reviewed	2026-02-11	system_init/game_quit/parse_hex/date_string/time_string -> game_startup.c; the crit-error handler, AIL_startup/shutdown/delay and timer_* are DOS/ports: the platform and sc3_clock replace them
+mainpath.c	reviewed	2026-02-11	init_game_paths/init_autorun_demo/sub_012ff0/sub_013000 -> game_startup.c. Deviation: AUTORUN.LOC is opened read-only, the original creates it (a --play run must not write into the player's directory)
+msgshow.c	reviewed	2026-02-11	detect_performance_mode + sub_013ba0 -> game_movie.c; game_movie_play is now a wrapper over sub_013ba0 and the old stand-in movie_slow_machine is gone (PRELOAD answers it)
+gfx.c	reviewed	2026-02-11	set_graphics_mode/restore_text_mode/fade_in_palette -> game_video.c. No VESA: set_video_mode keeps the state only, and restore_text_mode drops the software-cursor call (no cursor in the port)
+sprite.c	reviewed	2026-02-11	init_graphics/graphics_close/graphics_startup/graphics_shutdown/palette_fade_queue_set/reset_palette_fade_queue/set_draw_origin_ctx -> game_video.c; the 3 picture packs are the port's picture cache (picture_cache_flush); the fade queue is bookkeeping (the 100 Hz timer that animates it is the host clock)
+video.c	reviewed	2026-02-11	mark_dirty_rows_merge + set_video_mode -> game_video.c; video_init/video_shutdown_hook are game_video_init/shutdown; the five cursor_* and set_video_bank are the host layer
+files2.c	reviewed	2026-02-11	the asset path layer in game_files.c. The image's asset base (0x0A0060) is the *prefix* "STAR", so build_asset_path spells "STAR210.PIC"; init_game_paths feeds it PICDATA/QDATA/VOCDATA/SAVEDATA (game_paths)
+upanel2.c	reviewed	2026-02-11	load_audio_options + sub_016b10 -> game_startup.c; the CONFIG line's seven fields are pinned by test_startup
+gwfile.c	reviewed	2026-02-11	load_text_db/text_db_close are the port's text_database_open/close (sc3_strdat.c); gw_fread/gw_fwrite are read_handle/write_handle; sub_013430 (the eviction) is ported into game_text.c and text_get now evicts by age as ../src/wip/gwfilwip.c does
+gwfilwip.c	reviewed	2026-02-11	text_decompress -> sc3_lzhuff_decompress (the port's decoder, verified against Tools/sc3_formats/lzhuff.py); text_get is game_text.c's
+uievent.c	reviewed	2026-02-11	the queue helpers are game_input.c's (event_insert merges sub_015bc0+sub_015c10); sub_015ba0 and sub_015ce0 have no caller in ../src and are not ported
+uiframe.c	reviewed	2026-02-11	ui_widget_draw_frame is the widget engine's; sub_030350 is an empty function (the shared aligned ret) - nothing to port
+# --- W2, the widget base ------------------------------------------------------
+wset3.c	reviewed	2026-02-11	step getters/setters in game_widget.c (W2), group index through widget_group_base
+wset3b.c	reviewed	2026-02-11	slider_get_min(+_group) in game_widget.c
+wset3d.c	reviewed	2026-02-11	slider_get_max + slider_set_label(+_group) in game_widget.c; slider_get_max_group and widget3_set/test_flags(_group) were already ported
+wset4.c	reviewed	2026-02-11	bar_get_min(+_group) in game_widget.c
+wset4b.c	reviewed	2026-02-11	bar_get_value(+_group) in game_widget.c
+wset4c.c	reviewed	2026-02-11	bar_get_max, bar_set_f26, widget4_ptr_n and widget4_ptr_group in game_widget.c; widget4_ptr_n is bounds-checked where the original is not
+wset5.c	reviewed	2026-02-11	label_set_color/bg/f1e and their group variants in game_widget.c
+wset6.c	reviewed	2026-02-11	widget6_set_f12(+_group) in game_widget.c
+widget52.c	reviewed	2026-02-11	widget5_get_value is the dword at +0x10 (the text pointer a numeric label draws through); test_widget pins it
+guigrp3.c	reviewed	2026-02-11	gui_group_handle_event ported and wired into gui_dispatch_event (the placeholder branch is gone); sub_015ca0, the timed event post, is game_input.c and is exported under that original name
+upanel.c	reviewed	2026-02-11	ui_draw_panel_title/ui_erase_panel_title in game_uishade.c, with a guard so an erase without a draw frees nothing
+uishade2.c	reviewed	2026-02-11	sub_0153d0/sub_015450 in game_uishade.c; the flat grey table 0x0E0580 is a host array there
+uishawip.c	reviewed	2026-02-11	sub_015360 (the flat grey table) in game_uishade.c; sub_015040 was already there
+# --- W4, the screens' leftovers ------------------------------------------------
+sysmisc.c	reviewed	2026-02-11	quests_all_done, quest_any_planet_marked and quest_all_planets_marked ported into game_story.c over the image's nine quest records (0x0B4950, {short planet; char state}[9]); the two stand-ins in game_hooks.c are gone
+racedlg.c	reviewed	2026-02-11	race_strength in game_world.c: the fleets of the race's side plus its colonies' pop
+vecwip.c	reviewed	2026-02-11	fix_to_str in game_melee_view.c (four rotating buffers, as the original)
+mscene.c	reviewed	2026-02-11	melee_time_string in game_melee_view.c; melee_redraw_scene was already there
+svdraw6.c	reviewed	2026-02-11	gui_set_dash_origin in game_system.c
+svdraw7.c	reviewed	2026-02-11	gui_draw_dash_h/_v in game_system.c: 3-pixel dashes, the pattern carried across calls
+sprset.c	reviewed	2026-02-11	melee_world_to_screen_x/_y are in game_melee.c under the game_ prefix (the projection); melee_battle_background_setup was already there
+galmap.c	reviewed	2026-02-11	galaxy_map_free_icons, apply_toggles and read_toggles ported; load_toggles/save_toggles were stand-ins (all on / empty) and now read and write LEGEND.INI's SECTOR line (the fields are the inverse: 1 = on). system_display_name is galaxy_display_name (renamed)
+galload.c	reviewed	2026-02-11	galaxy_map_load_icons: the 29 star icons and 29 big ones out of the image's table at 0x0B38A4, the artifact icon 0xDC001E and the resource icon 0xC80075; galaxy_map_free_icons gives them back (called from init/shutdown_game_subsystems)
+galmap2.c	reviewed	2026-02-11	galaxy_draw_range_label ("%03d PARSECS" over a saved strip)
+galmap3.c	reviewed	2026-02-11	galaxy_erase_route_line/galaxy_restore_route_line: the strip over the label comes back and the XOR line is redrawn to erase it
+galmawip.c	reviewed	2026-02-11	galaxy_draw_route_line/galaxy_draw_target_marker; galaxy_project_stars was already ported
+galfuel.c	reviewed	2026-02-11	galaxy_star_fuel_color: the route length (the star table's distance, or the mouse line) times 40 against the resource pool
+galicwip.c	reviewed	2026-02-11	galaxy_draw_fuel_icons: three resource icons 0x1B apart, the groups in the order 2/1/0
+galinfo.c	reviewed	2026-02-11	the label's shaded panel (sub_015170 + its two edges) was a counting stand-in inside galaxy_draw_star_info; it is drawn for real now, which is why --play's unported count fell from 30 301 to 201
+savegame.c	reviewed	2026-02-11	save_register_chunk/load_register_chunk ported into game_saveload.c - they *call* the body they are given (the tag is ignored), which is why the chunk order is the format; sub_017f60/sub_017f90 are the netplay transfer buffer (no link in the port: save_game with a NULL name is the port's buffer)
+orbicon.c	reviewed	2026-02-11	sub_01e660/sub_01e670 are the setters of the two orbit hooks (game_orbit.c's orbit_hook_a/b) and sub_01e680 is empty - the interface calls it once a frame, its counter is gone
+coleff.c	reviewed	2026-02-11	colony_draw_efficiency_panel in game_colony_view.c: the shaded box, the title and the four "%3d%%" rates of the colony record; the original's unused `row2` label is a scheduler boundary, not code
+tctxout.c	reviewed	2026-02-11	text_box_open and text_msgbox in game_tctx.c: the box measures its text, saves the screen under it, pushes a context, frames itself and writes the text; (-1, -1) centres it. The text_cursor_set_visible the original asks for was already game_font.c's
+tctxbcl.c	reviewed	2026-02-11	text_box_close in game_tctx.c: pop the context, paint the saved strip back, restore the caret at the outermost level
+tinline.c	reviewed	2026-02-11	text_input_line in game_tctx.c: Enter/Esc/Ctrl-C/a click/backspace over the current context's cursor; the original has no caller, the port keeps it for a caller that wants it
+mscale.c	reviewed	2026-02-11	sprite_scale_blit in game_video.c: nearest-neighbour with the original's two error accumulators, clipped by the clip rectangle; test_screen_leftovers checks that a 2x2 source fills a 4x4 destination corner to corner
+mrescale.c	reviewed	2026-02-11	melee_rescale_sprite_set in game_melee_entity.c: every sprite of a set and its mask redrawn by sprite_scale_blit and re-centred on (320, 240); the original's `pics` is the port sprite's `frames`
+mstarfld.c	blocked	2026-02-11	melee_draw_starfield draws 60 stars in three depth layers from a 9-frame sprite set (`star_sprite`) and the battle camera (`dat_0c1984`: x, y, scale). The port has the 60 positions (game_melee.c's star_x/star_y) but not that sprite set nor a camera struct with a scale, so this body needs those two pieces first
+svdraw2.c	reviewed	2026-11-26	system_view_draw_planet_tooltip is ported (game_system.c, next to planet_draw_orbit_marker): the two records it reads under other names are documented in the body - the gases are the four bytes at +0x18 (the port's seed read as bytes) and the colony share is rate[0] at +0x38; the strings came from the image (0x0A6240..0x0A62E4). Both callers are wired now (system_view_draw_hover and orbit_draw_planet_tooltip), which also closes two hook_ui_events stand-ins
+colvwip.c	reviewed	2026-11-26	colony_draw_object_counts is ported: the array IS in src/names.csv (0x0B0988, signed char[3]) - the blocked note was wrong - and the body binds it in colony_view_init_world. The counters are widget2 6..8 (the port's w2b), the amount goes bottom-right in font 2 over a black bar, and colony_view_handle_event's SC3_EV_REFRESH case calls it now instead of bumping the stand-in counter; the colony test checks that a refresh event changes the frame
+# --- W3, the sound's lifecycle ------------------------------------------------
+sound.c	reviewed	2026-02-11	sound_bank_close, shutdown_music, shutdown_sound and shutdown_audio in game_audio.c; audio_shutdown now runs the original's order first (stop, then the two halves, then the AIL reset). Trap: the port's `voice_dir` aliases the bank's directory, so shutdown_sound must not free it - bank_close owns it (a free there was a double free)
+sndwip.c	reviewed	2026-02-11	sfx_fade in game_audio.c: the slot's own volume times the master level, walked to the new one in ms/steps
+uivolwip.c	reviewed	2026-02-11	draw_circle_tinted in game_draw.c: the volume screen's ring, mode 2 tinting every row it crosses by `add` through a 480-byte row mask; the screen itself (ui_volume_control) is still a stand-in
+plcfgwip.c	reviewed	2026-02-11	rng_seed_from_time in game_random.c (the seed doubles a value of 1); load_player_configs is still the stand-in in game_hooks.c (a real port is a P7 item)
+# --- W5, the dialogue slots ----------------------------------------------------
+dlg11.c	reviewed	2026-11-26	all 31 closed: the 8 hand-written slot bodies plus the 22 hint pairs the generator wrote as hintNN_pred/hintNN_node and marked with /* sub_05xxxx */ (audit.py reads those markers now). The hints are walked through hint_table[], NOT registered as slot callbacks: no image table holds those addresses (22 UNBOUND lines), the walk then reports one unported callback
+dlg26.c	reviewed	2026-02-11	all of it: the port names the slot's bodies slot26_sub80 (the last two hex digits) where the name rule looked for slot26_subb80; the audit now tries both spellings
+dlg14.c	reviewed	2026-02-11	all of it: the port binds one body to several original addresses (slot14_subB0 serves sub_05ebb0..05ec50 - the original compiled six identical functions), which only the address rule can see
+dlg27.c	reviewed	2026-02-11	all of it: same as dlg14 - the addresses are in the port's slot_callback table
+sprload.c	reviewed	2026-11-26	all four bodies in: sprite_array_free, draw_picture_id, sprite_blit_into (fixed: a frame's x/y is a screen placement, not a source offset - it made the blit a silent no-op) and sprite_draw_picture_into (0x64000, ported now, test_sprite checks the placement and the missing-pack path)
+dlgclip.c	reviewed	2026-11-26	the two setters are in game_movie.c (dialog_clip_set_after/before, the hooks a slot installs around the clip's frame) and dialog_clip_frame now runs them in the original's order, with the dialog_nested early return the port lacked; nothing in the port installs a hook yet - the slots that do are the ones with a talking head over the portrait
+fleet.c	reviewed	2026-11-26	closed by the S2 oracle: fleets_init_scenario had dropped ../src/fleet.c:44's if (d && !d->collected) test, so three already-collected dig sites still got a guard fleet and a ship - the scenario is 98 fleets / 256 ships, and RESTART.DAT's FLEE chunk now matches the retail file
+gamemain.c	reviewed	2026-11-26	closed by the S2 oracle: the DOS main's start-up chain (game_startup.c) now binds the dialogue engine before the save (DIAG was zeros) and no longer overwrites the image's current_system (GOLB +0x8 was 00 instead of 3D)
+# --- S1, the scripted playthrough (P8's second half) ---------------------------
+iface.c	reviewed	2026-11-26	the loop (0x14940): the end of the loop called a counting stand-in where the original calls sub_016b10 - that is the *audio options* going back to LEGEND.INI, not a status bar (the port's own comment was wrong); it is the real body now. The loop-end `--state-save-loop` save and the per-mode first-entry frames are the driver's, not the original's
+galmap4.c	reviewed	2026-11-26	galaxy_map_open: the original creates the map's 11 buttons (`widget1_add_n(&dat_0b2f64, 0xB)`) and disables two of them by the game's state (orbit/colony); the port skipped all three lines, so the panel was a picture and no click on it reached the map - found by the scripted run, fixed against the source
+widg14wp.c	reviewed	2026-11-26	wip: widget1's release posts `sub_015ca0(0x2000, 3, gui_pressed_index, pos)` - the port posted `ui_post_event(0x2000, 3)` and dropped the index, so every panel button of every screen read as button 0 (the orbit view's Colony button could not be reached). Fixed; test_widget now checks the posted f8 of two buttons
+savedlg4.c	reviewed	2026-11-26	the two dialog bodies are unchanged; they are wrapped with `save_dialog_active()` (port-only) so the scripted player's pump plays the list instead of the game, and the dialog test still drives them through `save_dialog_pump`
+dlgtree.c	reviewed	2026-11-26	dialog_run_tree counts its own depth (dialog_is_running, port-only): the scripted pump presses a key only while a conversation is being walked, so a line's timer does not hold the run
+mstarfld.c	reviewed	2026-11-26	the earlier `blocked` note was stale: melee_draw_starfield had already been ported as game_melee_draw_starfield (the starfield's 60 positions and the camera are in game_melee.c/game_melee_view.c)
+# --- S4, the 'finish it' pass: the five defects the game showed against DOS
+gui.c	reviewed	2026-11-26	gui_draw_deferred and gui_draw_tooltip are in game_widget.c (from ../src/wip/guiwip.c): the tooltip body was an empty stand-in of game_hooks.c, and the image's only call to widget6_draw_all (0x27C90) is its (0x2368C) - with the stand-in the time widget was never drawn. Porting it exposed a crash: a tip copied out of the image is a *virtual address* (0x0A5F74 for the orbit panel's buttons) and the port dereferenced it before resolving it; gui_tip_string maps anything below the image ceiling through world_at first.
+tctxrng.c	reviewed	2026-11-26	text_region_draw dispatches on the record's *flags* byte ([record+1]), not on its type: sub_079A80 fills only for flags 1 and 2, and push_text_context stores 4, so the dialogue's text band is transparent. The port switched on type and painted the band - docs/img/dialog.png (44 colours, white text) is the reference that caught it.
+dlgeng.c	reviewed	2026-11-26	the voice branch of dialog_say_line is the original's (255-278): voice_play + one voice_stream_refill per frame of the head's speech clip + AIL_sample_status + voice_stop. It had never run because dialog_voice_enabled was hard-coded 0 - the image byte 0x0DA042 is 1, and game_dialog.c reads it now; --voice turns the voice on (the line is still drawn, see AUDIO-SOURCES.md).
+sndmus.c	reviewed	2026-11-26	music_is_playing/music_stop answer for the streamed render as well as the sequence handle; the audible music is music_stream_* in game_audio.c (AUDIO-SOURCES.md option B: seq_NN_driver.wav through the mixer, looped as loop count 0 looped it).
+sndvol.c	reviewed	2026-11-26	set_music_volume and music_set_sequence_volume keep the two knobs of the original (master level and the per-sequence volume the movies fade over 1-4 s) and drive the stream's Q10 gain; music_set_playing_volume applies at once. The fade is applied in the producer, so it also works while the mixer is pumped by hand.
+musstart.c	reviewed	2026-11-26	music_start keeps the slot machine's states exactly and starts the audible half next to the sequence handle (music_stream_start); a missing render file is not an error - the sequence still reports playing and the game is silent, which is what the port did before the stream existed.
+msgshow.c	reviewed	2026-11-26	the movie player's clock is the platform's wall clock (game_movie_set_clock from game_startup.c), not sc3_clock_ms: q_movie_sync_frame waits on the PIT, and the port's game clock only moves when the interface loop pumps - so inside the movie player's own loop every frame burned the 1000-iteration guard and the intro ran at ~1 fps. game_movie_get_clock is the port's own probe for the test.
+widget64.c	reviewed	2026-11-26	the clock's four bodies are game_widget.c (widget6_add_one/hit_test/draw_all/draw_one, clock_format): the record is the image's own at 0x0AEE9C and the draw is fill 0 / frame 7 / text 0xF over (0,469)-(75,479). test_interface_events now presses the frame's tooltip call and counts those colours in the box, so 'the time widget is never drawn' cannot come back unnoticed.
+ini.c	reviewed	2026-11-26	the startup's INI step is game_startup.c's startup_load_ini (the game directory's LEGEND.INI, or an empty INI): its sc3_path_join test used == 0 and so always took the empty branch - the join answers with the length - which meant no CONFIG switch of the original was ever applied (voice, text mode, the three volumes). test_ini drives startup_load_ini now.
+mainpath.c	reviewed	2026-11-26	init_game_paths reads PICDATA/QDATA/VOCDATA/SAVEDATA from LEGEND.INI into the kind directories; with the INI finally loading, an installed INI's foreign drive paths (D:\Q\) fall back through game_files' resolve_asset_path to the port's data/game directories and the Q\ subdirectory, so the pictures, the voice bank and the dialogue clips still open.
+# --- the scripted playthrough, re-pinned (2026-11-27) --------------------------
+# The run was stuck, not starved of budget: two defects of the driver kept it from
+# reaching the orbit, and both are traps in STATUS.md.  The numbers it pins now:
+#   script: galaxy 1@1, system 1@5, orbit 1@56, colony 3@60, pump frames 156
+#   loop-end state 22 390 bytes, sha256 39D9A844ED5A0E08105A7119B761021CDD2991E9BC09853AE02D421CAAEA7B74
+# (twice, on two fresh stagings; --state-save-loop needs an absolute path).
+svpick2.c	reviewed	2026-11-27	system_view_click reads the buttons through system_view_mouse_state, which latches the *edge* between two interface frames: a scripted hand that pressed and released inside one frame was invisible to it, so the fleet never flew to planet 461. The pump moves once per interface frame now and holds a click for two (main.c's script_click).
+widg14wp.c	reviewed	2026-11-27	a panel button is pressed by widget1_handle_event on the button-down edge (event type 4), and that event is read only by game_interface_loop's ui_get_event(0xF) call - which the loop skips entirely while a posted event waits in the queue. Both halves had to be right before the system screen's Orbit button and the orbit view's Colony button could be clicked by a scripted run.
+iface.c	reviewed	2026-11-27	the loop's if (ui_queue_is_empty()) gate is why input dies when the queue holds an event with a future time: the drain can only take a due event, so a postponed event starves the device read. The scripted pump no longer keeps a clock of its own (it polls the backend), which is what kept that from happening.
+meleewip.c	reviewed	2026-11-27	the wrapper's screens and the round loop are ui_get_event loops with no exit a headless driver can reach; melee_ui_set_frame_limit (game_melee.c) feeds them the driver's --frames, the ship-select screen answering *slot = -1 the way its Esc does and the round loop leaving as the quit key leaves it. Without it a battle entered from the plot (a first contact, the raid) spun in melee_ship_select_screen for ever, and so did --hypermelee-fight.# --- the colony screen's surface and its buildings (2026-11-27) ----------------
+# The user's report: the colony's planet surface and its facility icons are missing
+# while every slider draws.  Diagnosed headlessly (with --dump-mode 4, because a
+# plain --dump is the save/load dialog at the end of the run): the *surface* was
+# drawn (0.3 % of the frame black right after it) and the ICONS wiped it out - two
+# of them were the 640x480 main-menu background, blitted at the icon origin.
+colview2.c	reviewed	2026-11-27	colony_view_redraw draws the surface (pack 0x2CB record planet%21), the panel 0xDC001F, then the twelve icons at origin (0x14,0x14): the frame is 241 colours and 3.6 % black against the DOS reference docs/img/colony-screen.png (240 / 2.8 %). The bug was not in this file: struct cv_facility was unpacked, so the twelve picture ids of the race-kind table were read two bytes late and colony_update_facility_icon's nim + (level*2 + pic - 1) turned them into picture id 1 (a full-screen image) for the facilities at level 1. SC3_PACK_PUSH in game_colony_view.h, and test_colony_view pins sizeof == 0x1E and the twelve dwords of the table.
+colview.c	reviewed	2026-11-27	colony_view_open reads the surface's palette with read_picture_header(planet % 21 + 0x2CB0015) (record 21..41 of the same pack carry the palettes) before colony_view_redraw; the port already had it, and the palette check (255 of 256 entries lit) is what ruled the palette out while looking for the missing surface.# --- H5.2 and H1.4: the players of HyperMelee and the Load entry (2026-11-27) ---
+# The last two bodies that were stand-ins, plus the defect H1.4 exposed: the loader
+# hung (no output at all) on a save whose shape - the dialog's 0x50-byte name
+# header - was not the one it assumed.
+plcfgwip.c	reviewed	2026-11-27	load_player_configs (0x2EF20) is game_player_cfg.c's, the draft's body with four documented adaptations: the device table's name is a VA (world_at), its `buttons` is a code address the port maps onto its own functions (keyboard 1/2, the joystick stand-ins, the mouse, NULL for the computer and the three link devices), player_input's field is `button_state`, and the modem number's strcpy is bounded at the image's 0x20 bytes. sub_06e8bc (0x6E8BC) is ported from the disassembly: ASCII, folding A-Z only. test_player_cfg pins the eleven devices against the image's 10-byte records, default_keys, the key-name lookup in both directions and three whole PLAYERn= lines.
+savdlwip.c	reviewed	2026-11-27	the load dialog's body was right about the flow and wrong about the answer: it reported "a row was picked" instead of *the load's* result, so a file that `load_game` refused still entered the loop on the garbage it had read. It returns the load's answer now (PORT-ONLY, commented at the code), which is what lets "no game was loaded" reach the menu.
+savegame.c	reviewed	2026-11-27	two port-only guards, both for a hang and not a nicety: `load_read_raw` sets `sl_eof` when a read comes up short, and the two sentinel loops of `load_chunk_flee` break on it - without them a mis-shaped file (a headerless state save read through the dialog's shape) read zeros for ever with no output at all. `load_game` returns 0 when `sl_eof` or the stamp does not follow the last chunk. test_saveload pins the refusal and that the real save still loads afterwards (26 colonies, 128 slots).

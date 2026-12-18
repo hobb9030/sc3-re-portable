@@ -1,0 +1,63 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 20, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "win32-vs18",
+      "displayName": "Windows x86 (Visual Studio 18, Win32)",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/win32-vs18",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;RelWithDebInfo",
+        "SC3_32BIT": "ON",
+        "SC3_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "win32-vs17",
+      "displayName": "Windows x86 (Visual Studio 17 2022, Win32)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/win32-vs17",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;RelWithDebInfo",
+        "SC3_32BIT": "ON",
+        "SC3_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "win32-ninja",
+      "displayName": "Windows x86 (Ninja, needs vcvarsall x86)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/win32-ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "SC3_32BIT": "ON",
+        "SC3_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "linux-x86",
+      "displayName": "Linux x86 (needs gcc-multilib or clang -m32)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-x86",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "SC3_32BIT": "ON",
+        "SC3_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "win32-vs18", "configurePreset": "win32-vs18", "configuration": "Release" },
+    { "name": "win32-vs17", "configurePreset": "win32-vs17", "configuration": "Release" },
+    { "name": "win32-ninja", "configurePreset": "win32-ninja" },
+    { "name": "linux-x86", "configurePreset": "linux-x86" }
+  ],
+  "testPresets": [
+    { "name": "win32-vs18", "configurePreset": "win32-vs18", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "win32-ninja", "configurePreset": "win32-ninja", "output": { "outputOnFailure": true } },
+    { "name": "linux-x86", "configurePreset": "linux-x86", "output": { "outputOnFailure": true } }
+  ]
+}
