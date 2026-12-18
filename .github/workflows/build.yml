@@ -18,9 +18,21 @@ jobs:
   build:
     name: Windows x86 (MSVC, Win32 backend)
     runs-on: windows-latest
+    outputs:
+      stamp: ${{ steps.stamp.outputs.stamp }}
+      title: ${{ steps.stamp.outputs.title }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Stamp the build (MSK, from the commit)
+        id: stamp
+        shell: pwsh
+        run: |
+          $ct = [long](git log -1 --format=%ct)
+          $t = [DateTimeOffset]::FromUnixTimeSeconds($ct).ToOffset([TimeSpan]::FromHours(3))
+          "stamp=$($t.ToString('yyyy-MM-dd-HHmm'))" >> $env:GITHUB_OUTPUT
+          "title=SC3-portable $($t.ToString('yyyy-MM-dd HH:mm')) (MSK)" >> $env:GITHUB_OUTPUT
 
       - name: Configure
         run: cmake -S . -B build/win32 -A Win32 -DSC3_32BIT=ON -DSC3_BUILD_TESTS=ON
@@ -31,11 +43,19 @@ jobs:
       - name: Test
         run: ctest --test-dir build/win32 -C Release --output-on-failure
 
-      - name: Upload the executable
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/win | Out-Null
+          Copy-Item build/win32/bin/Release/sc3_portable.exe dist/win/
+          Copy-Item LICENSE, LICENSE-NOTICE.md, README.md dist/win/
+          Compress-Archive -Path dist/win/* -DestinationPath "dist/sc3-portable-windows-x86-v${{ steps.stamp.outputs.stamp }}.zip"
+
+      - name: Upload the zip
         uses: actions/upload-artifact@v4
         with:
-          name: sc3_portable-win32
-          path: build/win32/bin/Release/sc3_portable.exe
+          name: windows-x86
+          path: dist/*.zip
           if-no-files-found: error
 
   release:
@@ -46,36 +66,26 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Release name and tag from the merge timestamp (MSK)
-        id: stamp
-        env:
-          COMMIT_TS: ${{ github.event.head_commit.timestamp }}
-        run: |
-          date_msk() { TZ=Europe/Moscow date -d "$COMMIT_TS" +"$1"; }
-          tag="v$(date_msk '%Y-%m-%d-%H%M')"
-          title="SC3-portable $(date_msk '%Y-%m-%d %H:%M') (MSK)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "title=$title" >> "$GITHUB_OUTPUT"
-
-      - name: Download the executable
+      - name: Download the packages
         uses: actions/download-artifact@v4
         with:
-          name: sc3_portable-win32
           path: dist
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.stamp.outputs.tag }}
-          TITLE: ${{ steps.stamp.outputs.title }}
+          TAG: v${{ needs.build.outputs.stamp }}
+          TITLE: ${{ needs.build.outputs.title }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release $TAG already exists, skipping"
             exit 0
           fi
-          sha256=$(sha256sum dist/sc3_portable.exe | cut -d' ' -f1)
-          notes=$(printf 'Automated Windows x86 build (Win32 backend, MSVC).\n\ncommit: %s\nsha256: %s\n\nNo game data is included: point the port at your own copy of Star Control 3 (--game-dir).' "$GITHUB_SHA" "$sha256")
-          gh release create "$TAG" dist/sc3_portable.exe \
+          files=$(find dist -name '*.zip' -print)
+          echo "assets:"; echo "$files"
+          shas=$(cd dist && for f in */*.zip; do echo "sha256 $(sha256sum "$f" | cut -d' ' -f1)  $(basename "$f")"; done)
+          notes=$(printf 'Automatic Windows x86 build (Win32 backend, MSVC).\n\ncommit: %s\n\n%s\n\nNo game data is included: point the port at your own copy of Star Control 3 (--game-dir).' "$GITHUB_SHA" "$shas")
+          gh release create "$TAG" $files \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "$TITLE" \
