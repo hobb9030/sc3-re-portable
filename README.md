@@ -13,7 +13,7 @@ reverse-engineering reconstruction that rebuilds the retail `SC3.EXE` byte for b
 pinned by a self test against an independent reference — the image's own tables, the
 original's assembly, or a Python implementation written beside the disassembler.
 
-**If you want to help with the project, contact me by email at hobb90922@gmail.com**
+**If you want to help or contribute with the project, contact me by email at hobb90922@gmail.com**
 
 | | |
 |---|---|
