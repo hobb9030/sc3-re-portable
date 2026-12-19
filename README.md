@@ -13,6 +13,8 @@ reverse-engineering reconstruction that rebuilds the retail `SC3.EXE` byte for b
 pinned by a self test against an independent reference — the image's own tables, the
 original's assembly, or a Python implementation written beside the disassembler.
 
+**If you want to help with the project, contact me by email at hobb90922@gmail.com**
+
 | | |
 |---|---|
 | language / toolchain | C11; Visual Studio (x86), CMake ≥ 3.20; `build_win32.bat` is the one command |
